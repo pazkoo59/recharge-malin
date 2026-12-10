@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f3d2e">
+<title>Recharge Malin – bornes les moins chères autour de moi</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#16211c;--mute:#66736d;--line:#dde3e0;--green:#0f7a4f;--dark:#0f3d2e;--orange:#d9822b;--red:#c0392b;--blue:#2563eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1412;--card:#18201c;--ink:#e8eeeb;--mute:#93a19a;--line:#2a3530}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{background:var(--dark);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:19px}header p{margin:2px 0 0;font-size:12px;opacity:.8}
+main{padding:12px;max-width:720px;margin:auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,input{font:inherit}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:#fff;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--green);border:1px solid var(--green)}
+input[type=text]{flex:1;min-width:150px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+select{padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{font-size:13px;color:var(--mute)}
+.rad{flex:1}.rad input{width:100%}
+#status{font-size:13px;color:var(--mute);margin:6px 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;position:relative}
+.card.best{border:2px solid var(--green)}
+.top{display:flex;justify-content:space-between;gap:10px}
+.name{font-weight:700;font-size:16px;line-height:1.25}
+.addr{color:var(--mute);font-size:13px;margin-top:2px}
+.price{text-align:right;white-space:nowrap}
+.price b{font-size:20px;color:var(--green)}.price small{display:block;color:var(--mute);font-size:11px}
+.price .unk{font-size:13px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.ok{background:#e3f5ec;color:#0f7a4f;border-color:#bfe6d1}.ko{background:#fbe7e5;color:var(--red);border-color:#f2c4bf}.unknown{color:var(--mute)}
+@media (prefers-color-scheme:dark){.ok{background:#123a28;color:#7fe0ad;border-color:#1f5a3f}.ko{background:#3d1c19;color:#f19a90;border-color:#5b2a25}}
+.tarif{font-size:12px;color:var(--mute);margin-top:6px}
+.actions{display:flex;gap:8px;margin-top:10px}.actions a{flex:1;text-align:center;text-decoration:none;font-size:13px;font-weight:600;padding:8px;border-radius:10px;border:1px solid var(--line);color:var(--blue)}
+.badge{position:absolute;top:-9px;left:12px;background:var(--green);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+details{font-size:13px}details summary{cursor:pointer;color:var(--green);font-weight:600}
+.tar{display:flex;gap:6px;margin:6px 0}.tar input{width:90px;flex:none}
+footer{font-size:11px;color:var(--mute);text-align:center;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>⚡ Recharge Malin</h1><p>Les bornes les moins chères autour de toi</p></header>
+<main>
+<div class="panel">
+  <div class="row" style="margin-bottom:8px"><button id="gps">📍 Ma position</button><button class="sec" id="home">🏠 Maison</button><button class="sec" id="last" hidden></button></div>
+  <div class="row"><input type="text" id="adr" placeholder="ou une adresse / ville"><button class="sec" id="go">OK</button></div>
+  <div class="row" style="margin-top:10px">
+    <div class="rad"><label>Rayon : <b id="rv">7</b> km</label><input type="range" id="rayon" min="5" max="10" value="7"></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <select id="tri"><option value="prix">Trier : prix</option><option value="dist">Trier : distance</option><option value="pw">Trier : puissance</option></select>
+    <select id="pmin"><option value="0">Toutes puissances</option><option value="7">≥ 7 kW</option><option value="22">≥ 22 kW</option><option value="50">≥ 50 kW (rapide)</option></select>
+    <select id="prise"><option value="">Toutes prises</option><option value="t2">Type 2</option><option value="ccs">Combo CCS</option></select>
+    <label><input type="checkbox" id="dispo"> Libres seulement</label>
+  </div>
+  <details style="margin-top:10px"><summary>Mes tarifs connus (par opérateur)</summary>
+    <p style="color:var(--mute);margin:6px 0">Beaucoup d'opérateurs ne publient pas leur prix. Ajoute ceux que tu connais (€/kWh) : ils seront utilisés pour le classement et gardés sur ce téléphone.</p>
+    <div id="tarList"></div>
+    <div class="tar"><input type="text" id="tOp" placeholder="Opérateur (ex. Pass pass)" style="flex:1;width:auto"><input type="text" id="tPx" placeholder="0,35"><button id="tAdd">+</button></div>
+  </details>
+</div>
+<div id="status">Appuie sur « Ma position » pour chercher.</div>
+<div id="list"></div>
+</main>
+<footer>Données : Base nationale IRVE (data.gouv.fr / transport.data.gouv.fr), statique + disponibilité temps réel quand l'opérateur la publie. Prix « estimés » = tarif publié par l'opérateur ou saisi par toi ; vérifie toujours sur la borne.</footer>
+
+<script>
+const STATIC='https://tabular-api.data.gouv.fr/api/resources/4ca78c71-4ea4-475d-bd3a-d4aef88f7bf8/data/';
+const DYN='https://tabular-api.data.gouv.fr/api/resources/89185b1f-f958-4c5b-9282-399a66ecee97/data/';
+const $=id=>document.getElementById(id);
+let here=null, stations=[];
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let tarifs=store.get('rm_tarifs',{});
+const s=$('rayon');s.value=store.get('rm_rayon',7);$('rv').textContent=s.value;
+
+function status(t){$('status').textContent=t}
+function km(a,b,c,d){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const yes=v=>v===true||v==='true'||v==='True'||v===1;
+
+// Extrait un prix au kWh et/ou à la minute d'un texte de tarification libre
+function parsePrix(t){
+  if(!t)return{};const s=String(t).toLowerCase().replace(/,/g,'.');const o={};
+  let m=s.match(/(\d+(?:\.\d+)?)\s*(?:€|eur|euros?)\s*(?:ttc\s*)?(?:\/|par|le)\s*kwh/)||s.match(/kwh\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(?:€|eur)/);
+  if(m){const v=parseFloat(m[1]);if(v>0&&v<3)o.kwh=v}
+  m=s.match(/(\d+(?:\.\d+)?)\s*(?:€|eur|euros?)\s*(?:ttc\s*)?(?:\/|par|la)\s*(?:min|minute)/);if(m)o.min=parseFloat(m[1]);
+  m=s.match(/(\d+(?:\.\d+)?)\s*c(?:ts|entimes?)?\s*(?:€\s*)?(?:\/|par)\s*kwh/);if(!o.kwh&&m)o.kwh=parseFloat(m[1])/100;
+  if(/gratuit/.test(s)&&!o.kwh)o.kwh=0;
+  return o;
+}
+function tarifPerso(st){const txt=(st.enseigne+' '+st.operateur+' '+st.amenageur).toLowerCase();for(const k in tarifs){if(txt.includes(k.toLowerCase()))return tarifs[k]}return null}
+
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+
+async function chercher(){
+  if(!here)return;const R=+s.value;store.set('rm_rayon',R);
+  const dLat=R/111,dLon=R/(111*Math.cos(here.lat*Math.PI/180));
+  status('Recherche des bornes dans '+R+' km…');$('list').innerHTML='';
+  const q=`consolidated_latitude__greater=${(here.lat-dLat).toFixed(5)}&consolidated_latitude__less=${(here.lat+dLat).toFixed(5)}&consolidated_longitude__greater=${(here.lon-dLon).toFixed(5)}&consolidated_longitude__less=${(here.lon+dLon).toFixed(5)}&page_size=50`;
+  let rows=[],url=STATIC+'?'+q,n=0;
+  try{while(url&&n<40){const j=await getJSON(url);rows=rows.concat(j.data);url=j.links&&j.links.next;n++;status(`Chargement… ${rows.length} points de charge`)}}
+  catch(e){status('Impossible de joindre data.gouv.fr ('+e.message+'). Vérifie ta connexion.');return}
+  const map={};
+  for(const p of rows){
+    const lat=p.consolidated_latitude,lon=p.consolidated_longitude;if(lat==null)continue;
+    const d=km(here.lat,here.lon,lat,lon);if(d>R)continue;
+    const id=p.id_station_itinerance||p.nom_station+p.adresse_station;
+    const st=map[id]||(map[id]={id,nom:p.nom_station||'Station',adresse:p.adresse_station||'',enseigne:p.nom_enseigne||'',operateur:p.nom_operateur||'',amenageur:p.nom_amenageur||'',lat,lon,d,pmax:0,pdc:[],t2:false,ccs:false,chademo:false,ef:false,gratuit:false,tarif:'',horaires:p.horaires||'',acces:p.condition_acces||''});
+    st.pmax=Math.max(st.pmax,+p.puissance_nominale||0);
+    st.t2||=yes(p.prise_type_2);st.ccs||=yes(p.prise_type_combo_ccs);st.chademo||=yes(p.prise_type_chademo);st.ef||=yes(p.prise_type_ef);
+    st.gratuit||=yes(p.gratuit);if(p.tarification&&!st.tarif)st.tarif=p.tarification;
+    if(p.id_pdc_itinerance)st.pdc.push(p.id_pdc_itinerance);
+  }
+  stations=Object.values(map);
+  status(`${stations.length} stations trouvées. Lecture de la disponibilité…`);
+  await dispo();
+  afficher();
+}
+
+async function dispo(){
+  const ids=[...new Set(stations.flatMap(s=>s.pdc))],etat={};
+  for(let i=0;i<ids.length;i+=40){
+    const chunk=ids.slice(i,i+40);
+    try{let url=DYN+'?id_pdc_itinerance__in='+encodeURIComponent(chunk.join(','))+'&page_size=50';
+      while(url){const j=await getJSON(url);for(const r of j.data){const o=etat[r.id_pdc_itinerance];if(!o||r.horodatage>o.horodatage)etat[r.id_pdc_itinerance]=r}url=j.links&&j.links.next}}catch(e){}
+  }
+  for(const st of stations){
+    let libre=0,connu=0,hs=0,maj=null;
+    for(const id of st.pdc){const e=etat[id];if(!e)continue;connu++;if(e.etat_pdc&&e.etat_pdc!=='en_service')hs++;else if(e.occupation_pdc==='libre')libre++;if(!maj||e.horodatage>maj)maj=e.horodatage}
+    st.dispo={libre,connu,hs,total:st.pdc.length,maj};
+  }
+}
+
+function prixStation(st){
+  if(st.gratuit)return{kwh:0,src:'Gratuit'};
+  const p=parsePrix(st.tarif);if(p.kwh!=null)return{kwh:p.kwh,min:p.min,src:'publié'};
+  const t=tarifPerso(st);if(t!=null)return{kwh:t,src:'ton tarif'};
+  if(p.min!=null)return{min:p.min,src:'publié'};
+  return{};
+}
+
+function afficher(){
+  const pmin=+$('pmin').value,prise=$('prise').value,libres=$('dispo').checked,tri=$('tri').value;
+  let l=stations.filter(s=>s.pmax>=pmin&&(!prise||(prise==='t2'?s.t2:s.ccs))&&(!libres||s.dispo.libre>0));
+  l.forEach(s=>s.px=prixStation(s));
+  const pk=s=>s.px.kwh!=null?s.px.kwh:99;
+  l.sort(tri==='dist'?(a,b)=>a.d-b.d:tri==='pw'?(a,b)=>b.pmax-a.pmax||a.d-b.d:(a,b)=>pk(a)-pk(b)||(b.dispo.libre>0)-(a.dispo.libre>0)||a.d-b.d);
+  const nbPrix=l.filter(s=>s.px.kwh!=null).length;
+  status(`${l.length} stations · ${nbPrix} avec prix connu · rayon ${s.value} km`);
+  $('list').innerHTML=l.map((st,i)=>{
+    const best=tri==='prix'&&i===0&&st.px.kwh!=null;
+    const px=st.px.kwh!=null?(st.px.kwh===0?'<b>Gratuit</b>':`<b>${st.px.kwh.toFixed(2).replace('.',',')} €</b><small>/kWh · ${st.px.src}</small>`):st.px.min!=null?`<b>${st.px.min.toFixed(2).replace('.',',')} €</b><small>/min</small>`:'<span class="unk">Prix non publié</span>';
+    const D=st.dispo;let dc;
+    if(!D.connu)dc='<span class="chip unknown">Dispo inconnue</span>';
+    else if(D.libre>0)dc=`<span class="chip ok">● ${D.libre}/${D.total} libre${D.libre>1?'s':''}</span>`;
+    else dc=`<span class="chip ko">● ${D.hs===D.connu?'Hors service':'Occupée'}</span>`;
+    const prises=[st.t2&&'Type 2',st.ccs&&'CCS',st.chademo&&'CHAdeMO',st.ef&&'E/F'].filter(Boolean).join(' · ');
+    const maj=D.maj?` · màj ${new Date(D.maj.replace(' ','T')).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'';
+    return `<div class="card${best?' best':''}">${best?'<span class="badge">💶 La moins chère</span>':''}
+    <div class="top"><div><div class="name">${esc(st.nom)}</div><div class="addr">${esc(st.adresse)}</div><div class="addr">${esc(st.enseigne||st.operateur)}</div></div><div class="price">${px}</div></div>
+    <div class="chips">${dc}<span class="chip">⚡ ${Math.round(st.pmax)} kW</span><span class="chip">📏 ${st.d.toFixed(1).replace('.',',')} km</span>${prises?`<span class="chip">🔌 ${prises}</span>`:''}<span class="chip">${st.pdc.length} point${st.pdc.length>1?'s':''}</span></div>
+    ${st.tarif?`<div class="tarif">Tarif annoncé : ${esc(String(st.tarif).slice(0,180))}</div>`:''}
+    ${D.connu?`<div class="tarif">Disponibilité temps réel${maj}</div>`:''}
+    <div class="actions"><a href="https://www.google.com/maps/dir/?api=1&destination=${st.lat},${st.lon}" target="_blank" rel="noopener">🗺️ Itinéraire</a><a href="https://waze.com/ul?ll=${st.lat},${st.lon}&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a></div></div>`}).join('')||'<div class="panel">Aucune station ne correspond aux filtres.</div>';
+}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function majTarifs(){store.set('rm_tarifs',tarifs);$('tarList').innerHTML=Object.entries(tarifs).map(([k,v])=>`<div class="tar"><span style="flex:1">${esc(k)}</span><b>${String(v).replace('.',',')} €/kWh</b><button class="sec" data-k="${esc(k)}">✕</button></div>`).join('');
+  $('tarList').querySelectorAll('button').forEach(b=>b.onclick=()=>{delete tarifs[b.dataset.k];majTarifs();if(stations.length)afficher()})}
+$('tAdd').onclick=()=>{const k=$('tOp').value.trim(),v=parseFloat($('tPx').value.replace(',','.'));if(k&&v>=0){tarifs[k]=v;$('tOp').value=$('tPx').value='';majTarifs();if(stations.length)afficher()}};
+majTarifs();
+
+function setHere(lat,lon,label){here={lat,lon};store.set('rm_last',{lat,lon,label});if(label)status('📍 '+label);chercher()}
+$('gps').onclick=()=>{
+  if(!window.isSecureContext){status('⚠️ Le GPS est bloqué car la page n\'est pas en https (fichier ouvert en local). Utilise 🏠 Maison ou tape une adresse, ou mets la page sur ton site.');return}
+  if(!navigator.geolocation){status('Géolocalisation non disponible : tape une adresse.');return}
+  status('Localisation en cours…');
+  const ok=p=>setHere(p.coords.latitude,p.coords.longitude,'Ma position');
+  const msg={1:'Autorisation refusée : autorise la localisation pour ce site dans Chrome (cadenas ▸ Autorisations) et active le GPS du téléphone.',2:'Position indisponible : active le GPS / la localisation du téléphone.',3:'Délai dépassé.'};
+  navigator.geolocation.getCurrentPosition(ok,e=>{
+    if(e.code===1){status('⚠️ '+msg[1]);return}
+    status('Nouvel essai en précision réduite…');
+    navigator.geolocation.getCurrentPosition(ok,e2=>status('⚠️ '+(msg[e2.code]||'Position introuvable.')+' Utilise 🏠 Maison ou tape une adresse.'),{enableHighAccuracy:false,timeout:20000,maximumAge:600000});
+  },{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+};
+$('home').onclick=()=>setHere(50.3557,3.1683,'Maison – Loffre');
+const last=store.get('rm_last',null);
+if(last){$('last').hidden=false;$('last').textContent='↺ '+(last.label||'Dernière position');$('last').onclick=()=>setHere(last.lat,last.lon,last.label)}
+async function geocode(){
+  const q=$('adr').value.trim();if(!q)return;status('Recherche de l\'adresse…');
+  const urls=['https://data.geopf.fr/geocodage/search?limit=1&q=','https://api-adresse.data.gouv.fr/search/?limit=1&q='];
+  for(const u of urls){try{const j=await getJSON(u+encodeURIComponent(q));const f=j.features&&j.features[0];if(f){const[lon,lat]=f.geometry.coordinates;return setHere(lat,lon,f.properties.label)}}catch(e){}}
+  status('Adresse introuvable.');
+}
+$('go').onclick=geocode;$('adr').onkeydown=e=>{if(e.key==='Enter')geocode()};
+s.oninput=()=>$('rv').textContent=s.value;s.onchange=()=>here&&chercher();
+['tri','pmin','prise','dispo'].forEach(i=>$(i).onchange=()=>stations.length&&afficher());
+</script>
+</body>
+</html>
