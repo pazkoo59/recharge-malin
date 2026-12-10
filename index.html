@@ -39,6 +39,7 @@ label{font-size:13px;color:var(--mute)}
 .badge{position:absolute;top:-9px;left:12px;background:var(--green);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
 details{font-size:13px}details summary{cursor:pointer;color:var(--green);font-weight:600}
 .tar{display:flex;gap:6px;margin:6px 0}.tar input{width:90px;flex:none}
+.grp{font-size:14px;margin:16px 4px 8px;color:var(--green)}.grp small{color:var(--mute);font-weight:400}
 footer{font-size:11px;color:var(--mute);text-align:center;padding:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -53,7 +54,8 @@ footer{font-size:11px;color:var(--mute);text-align:center;padding:16px}
     <div class="rad"><label>Rayon : <b id="rv">7</b> km</label><input type="range" id="rayon" min="5" max="10" value="7"></div>
   </div>
   <div class="row" style="margin-top:8px">
-    <select id="tri"><option value="prix">Trier : prix</option><option value="dist">Trier : distance</option><option value="pw">Trier : puissance</option></select>
+    <select id="tri"><option value="prix">Trier : prix</option><option value="dist">Trier : distance</option><option value="op">Trier : opérateur</option><option value="pw">Trier : puissance</option></select>
+    <select id="opf"><option value="">Tous opérateurs</option></select>
     <select id="pmin"><option value="0">Toutes puissances</option><option value="7">≥ 7 kW</option><option value="22">≥ 22 kW</option><option value="50">≥ 50 kW (rapide)</option></select>
     <select id="prise"><option value="">Toutes prises</option><option value="t2">Type 2</option><option value="ccs">Combo CCS</option></select>
     <label><input type="checkbox" id="dispo"> Libres seulement</label>
@@ -113,6 +115,16 @@ function tarifReseau(st){
   const v=st.pmax>22.1?(r.dc??r.ac):(r.ac??r.dc);
   return v==null?{note:r.nom+' : '+r.note}:{kwh:v,note:r.note,nom:r.nom};
 }
+function opName(st){
+  const txt=(st.enseigne+' '+st.operateur+' '+st.amenageur).toLowerCase();
+  const r=RESEAUX.find(r=>r.k.some(k=>txt.includes(k)));if(r)return r.nom;
+  const connus={izivia:'Izivia','power dot':'Power Dot',powerdot:'Power Dot',freshmile:'Freshmile',atlante:'Atlante',bump:'Bump','e-totem':'E-Totem',evzen:'EVzen','stations-e':'Stations-e',rossini:'RossiniEnergy',aldi:'Aldi','ze-watt':'Ze-Watt',virta:'Virta',ionity:'Ionity',fastned:'Fastned',waat:'WAAT'};
+  for(const k in connus)if(txt.includes(k))return connus[k];
+  // nettoie les enseignes du type « DRIVECO - Carrefour Market - Guesnain » ou « R3 SPV COM »
+  let n=(st.enseigne||st.operateur||'Autre').split(/ - |,/)[0].replace(/\s*\|.*$/,'').trim();
+  if(/^r3\b/i.test(n))n='R3';if(/^50five/i.test(n))n='50five';if(/^indelec/i.test(n))n='Indelec';if(/^virta/i.test(n))n='Virta';if(/^electra/i.test(n))n='Electra';
+  return n||'Autre';
+}
 function tarifPerso(st){const txt=(st.enseigne+' '+st.operateur+' '+st.amenageur).toLowerCase();for(const k in tarifs){if(txt.includes(k.toLowerCase()))return tarifs[k]}return null}
 
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
@@ -167,13 +179,21 @@ function prixStation(st){
 
 function afficher(){
   const pmin=+$('pmin').value,prise=$('prise').value,libres=$('dispo').checked,tri=$('tri').value;
-  let l=stations.filter(s=>s.pmax>=pmin&&(!prise||(prise==='t2'?s.t2:s.ccs))&&(!libres||s.dispo.libre>0));
-  l.forEach(s=>s.px=prixStation(s));
+  const opf=$('opf').value;
+  stations.forEach(s=>{s.px=prixStation(s);s.op=opName(s)});
+  // liste des opérateurs pour le filtre
+  const ops=[...new Set(stations.map(s=>s.op))].sort((a,b)=>a.localeCompare(b,'fr'));
+  $('opf').innerHTML='<option value="">Tous opérateurs</option>'+ops.map(o=>`<option${o===opf?' selected':''}>${esc(o)}</option>`).join('');
+  let l=stations.filter(s=>s.pmax>=pmin&&(!prise||(prise==='t2'?s.t2:s.ccs))&&(!libres||s.dispo.libre>0)&&(!opf||s.op===opf));
   const pk=s=>s.px.kwh!=null?s.px.kwh:99;
-  l.sort(tri==='dist'?(a,b)=>a.d-b.d:tri==='pw'?(a,b)=>b.pmax-a.pmax||a.d-b.d:(a,b)=>pk(a)-pk(b)||(b.dispo.libre>0)-(a.dispo.libre>0)||a.d-b.d);
+  const parPrix=(a,b)=>pk(a)-pk(b)||(b.dispo.libre>0)-(a.dispo.libre>0)||a.d-b.d;
+  l.sort(tri==='dist'?(a,b)=>a.d-b.d||pk(a)-pk(b)
+        :tri==='op'?(a,b)=>a.op.localeCompare(b.op,'fr')||parPrix(a,b)
+        :tri==='pw'?(a,b)=>b.pmax-a.pmax||a.d-b.d:parPrix);
   const nbPrix=l.filter(s=>s.px.kwh!=null).length;
   status(`${l.length} stations · ${nbPrix} avec prix connu · rayon ${s.value} km`);
   $('list').innerHTML=l.map((st,i)=>{
+    const titre=tri==='op'&&(i===0||l[i-1].op!==st.op)?`<h3 class="grp">${esc(st.op)} <small>(${l.filter(x=>x.op===st.op).length})</small></h3>`:'';
     const best=tri==='prix'&&i===0&&st.px.kwh!=null;
     const px=st.px.kwh!=null?(st.px.kwh===0?'<b>Gratuit</b>':`<b>${st.px.approx?'≈ ':''}${st.px.kwh.toFixed(2).replace('.',',')} €</b><small>/kWh · ${st.px.src}</small>`):st.px.min!=null?`<b>${st.px.min.toFixed(2).replace('.',',')} €</b><small>/min</small>`:'<span class="unk">Prix non publié</span>';
     const D=st.dispo;let dc;
@@ -182,7 +202,7 @@ function afficher(){
     else dc=`<span class="chip ko">● ${D.hs===D.connu?'Hors service':'Occupée'}</span>`;
     const prises=[st.t2&&'Type 2',st.ccs&&'CCS',st.chademo&&'CHAdeMO',st.ef&&'E/F'].filter(Boolean).join(' · ');
     const maj=D.maj?` · màj ${new Date(D.maj.replace(' ','T')).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'';
-    return `<div class="card${best?' best':''}">${best?'<span class="badge">💶 La moins chère</span>':''}
+    return `${titre}<div class="card${best?' best':''}">${best?'<span class="badge">💶 La moins chère</span>':''}
     <div class="top"><div><div class="name">${esc(st.nom)}</div><div class="addr">${esc(st.adresse)}</div><div class="addr">${esc(st.enseigne||st.operateur)}</div></div><div class="price">${px}</div></div>
     <div class="chips">${dc}<span class="chip">⚡ ${Math.round(st.pmax)} kW</span><span class="chip">📏 ${st.d.toFixed(1).replace('.',',')} km</span>${prises?`<span class="chip">🔌 ${prises}</span>`:''}<span class="chip">${st.pdc.length} point${st.pdc.length>1?'s':''}</span></div>
     ${st.tarif?`<div class="tarif">Tarif annoncé : ${esc(String(st.tarif).slice(0,180))}</div>`:''}
@@ -221,7 +241,7 @@ async function geocode(){
 }
 $('go').onclick=geocode;$('adr').onkeydown=e=>{if(e.key==='Enter')geocode()};
 s.oninput=()=>$('rv').textContent=s.value;s.onchange=()=>here&&chercher();
-['tri','pmin','prise','dispo'].forEach(i=>$(i).onchange=()=>stations.length&&afficher());
+['tri','pmin','prise','dispo','opf'].forEach(i=>$(i).onchange=()=>stations.length&&afficher());
 </script>
 </body>
 </html>
