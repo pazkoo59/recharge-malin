@@ -48,7 +48,7 @@ footer{font-size:11px;color:var(--mute);text-align:center;padding:16px}
 <header><h1>⚡ Recharge Malin</h1><p>Les bornes les moins chères autour de toi</p></header>
 <main>
 <div class="panel">
-  <div class="row" style="margin-bottom:8px"><button id="gps">📍 Ma position</button><button class="sec" id="home">🏠 Maison</button><button class="sec" id="last" hidden></button></div>
+  <div class="row" style="margin-bottom:8px"><button id="gps">📍 Ma position</button><button class="sec" id="home">🏠 Maison</button><button class="sec" id="work">💼 Travail</button><button class="sec" id="last" hidden></button></div>
   <div class="row"><input type="text" id="adr" placeholder="ou une adresse / ville"><button class="sec" id="go">OK</button></div>
   <div class="row" style="margin-top:10px">
     <div class="rad"><label>Rayon : <b id="rv">7</b> km</label><input type="range" id="rayon" min="5" max="10" value="7"></div>
@@ -60,6 +60,15 @@ footer{font-size:11px;color:var(--mute);text-align:center;padding:16px}
     <select id="prise"><option value="">Toutes prises</option><option value="t2">Type 2</option><option value="ccs">Combo CCS</option></select>
     <label><input type="checkbox" id="dispo"> Libres seulement</label>
   </div>
+  <details id="lieuxBox" style="margin-top:10px"><summary>📌 Mes adresses (maison, travail)</summary>
+    <p style="color:var(--mute);margin:6px 0">Enregistrées sur ce téléphone. Ensuite, un appui sur 🏠 ou 💼 lance la recherche.</p>
+    <label>🏠 Maison</label>
+    <div class="tar"><input type="text" id="adrHome" placeholder="ex. rue du Petit Marais, Loffre" style="flex:1;width:auto"><button id="saveHome">Enregistrer</button></div>
+    <div class="tarif" id="lblHome"></div>
+    <label>💼 Travail</label>
+    <div class="tar"><input type="text" id="adrWork" placeholder="adresse du travail" style="flex:1;width:auto"><button id="saveWork">Enregistrer</button></div>
+    <div class="tarif" id="lblWork"></div>
+  </details>
   <details style="margin-top:10px"><summary>Mes tarifs connus (par opérateur)</summary>
     <p style="color:var(--mute);margin:6px 0">Beaucoup d'opérateurs ne publient pas leur prix. Ajoute ceux que tu connais (€/kWh) : ils seront utilisés pour le classement et gardés sur ce téléphone.</p>
     <div id="tarList"></div>
@@ -230,13 +239,45 @@ $('gps').onclick=()=>{
     navigator.geolocation.getCurrentPosition(ok,e2=>status('⚠️ '+(msg[e2.code]||'Position introuvable.')+' Utilise 🏠 Maison ou tape une adresse.'),{enableHighAccuracy:false,timeout:20000,maximumAge:600000});
   },{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
 };
-$('home').onclick=()=>setHere(50.3557,3.1683,'Maison – Loffre');
+// --- Adresses enregistrées (maison / travail) ---
+let lieux=store.get('rm_lieux',{maison:{label:'Loffre (59182)',lat:50.3557,lon:3.1683}});
+function majLieux(){
+  for(const [k,id,lbl] of [['maison','home','lblHome'],['travail','work','lblWork']]){
+    const l=lieux[k];$(lbl).textContent=l?'✔ '+l.label:'Pas encore enregistrée';
+    $(id).style.opacity=l?1:.6;
+  }
+}
+async function enregistrer(k,inp,btn){
+  const q=$(inp).value.trim();if(!q)return;
+  $(btn).disabled=true;$(btn).textContent='…';
+  const g=await geocodeQ(q);
+  $(btn).disabled=false;$(btn).textContent='Enregistrer';
+  if(!g){status('Adresse introuvable : vérifie l\'orthographe ou ajoute la ville.');return}
+  lieux[k]=g;store.set('rm_lieux',lieux);$(inp).value='';majLieux();
+  status((k==='maison'?'🏠':'💼')+' Enregistré : '+g.label);
+}
+function allerA(k,inp){
+  const l=lieux[k];
+  if(!l){$('lieuxBox').open=true;$(inp).focus();status('Enregistre d\'abord ton adresse '+(k==='maison'?'de maison':'de travail')+' ci-dessous.');return}
+  setHere(l.lat,l.lon,(k==='maison'?'Maison':'Travail')+' – '+l.label);
+}
+$('saveHome').onclick=()=>enregistrer('maison','adrHome','saveHome');
+$('saveWork').onclick=()=>enregistrer('travail','adrWork','saveWork');
+$('adrHome').onkeydown=e=>{if(e.key==='Enter')enregistrer('maison','adrHome','saveHome')};
+$('adrWork').onkeydown=e=>{if(e.key==='Enter')enregistrer('travail','adrWork','saveWork')};
+$('home').onclick=()=>allerA('maison','adrHome');
+$('work').onclick=()=>allerA('travail','adrWork');
+majLieux();
 const last=store.get('rm_last',null);
 if(last){$('last').hidden=false;$('last').textContent='↺ '+(last.label||'Dernière position');$('last').onclick=()=>setHere(last.lat,last.lon,last.label)}
+async function geocodeQ(q){
+  const urls=['https://data.geopf.fr/geocodage/search?limit=1&q=','https://api-adresse.data.gouv.fr/search/?limit=1&q='];
+  for(const u of urls){try{const j=await getJSON(u+encodeURIComponent(q));const f=j.features&&j.features[0];if(f){const[lon,lat]=f.geometry.coordinates;return{lat,lon,label:f.properties.label}}}catch(e){}}
+  return null;
+}
 async function geocode(){
   const q=$('adr').value.trim();if(!q)return;status('Recherche de l\'adresse…');
-  const urls=['https://data.geopf.fr/geocodage/search?limit=1&q=','https://api-adresse.data.gouv.fr/search/?limit=1&q='];
-  for(const u of urls){try{const j=await getJSON(u+encodeURIComponent(q));const f=j.features&&j.features[0];if(f){const[lon,lat]=f.geometry.coordinates;return setHere(lat,lon,f.properties.label)}}catch(e){}}
+  const g=await geocodeQ(q);if(g)return setHere(g.lat,g.lon,g.label);
   status('Adresse introuvable.');
 }
 $('go').onclick=geocode;$('adr').onkeydown=e=>{if(e.key==='Enter')geocode()};
